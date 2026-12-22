@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Deadzone: BO2Z & MW3</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none}
+html,body{width:100%;height:100%;overflow:hidden;background:#0a0c10;font-family:-apple-system,sans-serif;touch-action:none;color:#fff}
+canvas{display:block;width:100%;height:100%}
+#hud{position:absolute;top:env(safe-area-inset-top,10px);left:0;right:0;padding:8px 12px;display:flex;justify-content:space-between;pointer-events:none;font-weight:800;text-shadow:0 2px 4px #000}
+.bar{width:110px;height:7px;background:rgba(255,255,255,.15);border-radius:4px;overflow:hidden;margin-top:4px}
+#hpB{height:100%;background:#34c759;width:100%}#arB{height:100%;background:#0a84ff;width:0%}
+.topBtns{display:flex;gap:6px;pointer-events:auto;align-items:center}
+.miniBtn{background:rgba(20,24,32,.9);border:1px solid #555;color:#fff;padding:6px 10px;border-radius:8px;font-weight:800;font-size:12px}
+#botHud{position:absolute;bottom:env(safe-area-inset-bottom,14px);left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none}
+#gBox{background:rgba(0,0,0,.75);padding:7px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.15);max-width:58%}
+#gName{font-size:13px;font-weight:900;color:#00f5d4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#gAtt{font-size:10px;color:#ffd60a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acts{display:flex;gap:8px;pointer-events:auto}
+.cBtn{width:52px;height:52px;border-radius:50%;border:2px solid rgba(255,255,255,.3);background:rgba(20,24,30,.85);color:#fff;font-weight:800;font-size:11px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#buyBtn{position:absolute;bottom:84px;left:50%;transform:translateX(-50%);background:#ffd60a;color:#000;padding:10px 18px;border-radius:20px;font-weight:900;font-size:13px;display:none;pointer-events:auto;border:none;white-space:nowrap;box-shadow:0 4px 15px rgba(255,214,10,.5)}
+#banner{position:absolute;top:20%;left:50%;transform:translateX(-50%);font-size:20px;font-weight:900;color:#ffd60a;text-shadow:0 0 10px #000;pointer-events:none;opacity:0;transition:opacity .25s;text-align:center}
+.modal{position:absolute;inset:0;background:rgba(10,12,16,.94);display:none;flex-direction:column;padding:20px;z-index:20;overflow-y:auto}
+.mHead{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;padding-top:env(safe-area-inset-top,10px)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.card{background:#181c24;border:1px solid #333;padding:9px;border-radius:8px;font-size:12px;font-weight:700;text-align:left;color:#fff}
+.card.on{border-color:#00f5d4;background:#0e2a28}
+.modeBtn{width:100%;max-width:320px;padding:16px;border-radius:14px;border:none;font-size:18px;font-weight:900;margin:8px 0;color:#fff}
+input{width:100%;padding:9px;border-radius:8px;border:1px solid #444;background:#151820;color:#fff;margin-bottom:8px;font-size:14px}
+</style>
+</head>
+<body>
+<div id="hud">
+  <div>
+    <div style="font-size:18px;color:#ff3b30"><span id="mTag">BO2Z</span> • W<span id="wNum">1</span></div>
+    <div class="bar"><div id="hpB"></div></div>
+    <div class="bar"><div id="arB"></div></div>
+    <div id="perks" style="font-size:10px;color:#ffd60a;margin-top:3px"></div>
+  </div>
+  <div style="text-align:right">
+    <div style="font-size:18px;color:#ffd60a">$<span id="pts">500</span></div>
+    <div class="topBtns" style="margin-top:4px">
+      <button class="miniBtn" style="border-color:#00f5d4;color:#00f5d4" onclick="openGunsmith()">GUNSMITH</button>
+      <button class="miniBtn" style="border-color:#ff2d55;color:#ff2d55" onclick="openMod()">MOD</button>
+    </div>
+  </div>
+</div>
+
+<div id="banner"></div>
+<button id="buyBtn" onclick="interact()"></button>
+
+<div id="botHud">
+  <div id="gBox">
+    <div id="gName">M1911</div>
+    <div id="gAtt">Stock</div>
+    <div id="ammo" style="font-size:15px;font-weight:900">8 / 64</div>
+  </div>
+  <div class="acts">
+    <button class="cBtn" id="strkBtn" style="display:none;border-color:#ff9f0a" onclick="useStreak()">AIR<span id="strkCnt" style="color:#ff9f0a">0</span></button>
+    <button class="cBtn" onclick="throwNade()">FRAG<span id="nCnt" style="color:#ffd60a">2</span></button>
+    <button class="cBtn" onclick="reload()">RLD</button>
+  </div>
+</div>
+
+<canvas id="c"></canvas>
+
+<!-- MENU -->
+<div id="menuModal" class="modal" style="display:flex;align-items:center;justify-content:center;text-align:center">
+  <h1 style="font-size:32px;letter-spacing:2px;margin-bottom:6px">DEADZONE</h1>
+  <p style="color:#aaa;font-size:13px;max-width:300px;margin-bottom:18px">150 Weapons (75 per mode) • Gunsmith Attachments • Built-In Mod Menu<br>Left Side: Move | Right Side: Aim & Shoot</p>
+  <button class="modeBtn" style="background:linear-gradient(135deg,#ff3b30,#ff9500)" onclick="start('bo2')">PLAY BO2 ZOMBIES (75 GUNS)</button>
+  <button class="modeBtn" style="background:linear-gradient(135deg,#0a84ff,#30d158)" onclick="start('mw3')">PLAY MW3 SURVIVAL (75 GUNS)</button>
+</div>
+
+<!-- GUNSMITH -->
+<div id="gsModal" class="modal">
+  <div class="mHead"><h2>GUNSMITH ($1200/mod)</h2><button class="miniBtn" onclick="closeModals()">DONE</button></div>
+  <div id="gsList" class="grid"></div>
+</div>
+
+<!-- ARMORY / WEAPON SELECT -->
+<div id="armModal" class="modal">
+  <div class="mHead"><h2 id="armTitle">ARMORY</h2><button class="miniBtn" onclick="closeModals()">CLOSE</button></div>
+  <input id="wSearch" placeholder="Search 75 weapons..." oninput="renderWeapons()">
+  <div id="wList" class="grid"></div>
+</div>
+
+<!-- MOD MENU -->
+<div id="modModal" class="modal">
+  <div class="mHead"><h2 style="color:#ff2d55">MOD MENU</h2><button class="miniBtn" onclick="closeModals()">CLOSE</button></div>
+  <div class="grid">
+    <button class="card" id="mGod" onclick="togMod('god')">God Mode: OFF</button>
+    <button class="card" id="mInf" onclick="togMod('inf')">Infinite Ammo: OFF</button>
+    <button class="card" id="mOhk" onclick="togMod('ohk')">One-Hit Kill: OFF</button>
+    <button class="card" id="mSpd" onclick="togMod('spd')">Super Speed: OFF</button>
+    <button class="card" onclick="pts+=50000;upd();msg('+$50,000')">Add $50,000</button>
+    <button class="card" onclick="maxPerks()">Max Perks & Armor</button>
+    <button class="card" onclick="papGun()">Pack-a-Punch Gun</button>
+    <button class="card" onclick="nukeMap()">Nuke All Enemies</button>
+    <button class="card" onclick="enemies=[];toSpawn=0;msg('Wave Skipped')">Skip Wave</button>
+    <button class="card" style="border-color:#00f5d4" onclick="openArmory(true)">Spawn Any Gun (75)</button>
+  </div>
+</div>
+
+<script>
+const c=document.getElementById('c'),ctx=c.getContext('2d');
+let W,H;function rsz(){W=c.width=innerWidth;H=c.height=innerHeight}addEventListener('resize',rsz);rsz();
+
+// Compact 75-gun generator per mode: [Name, Class, Dmg, Rate, Mag, Res, Pellets, Splash, Color]
+const B_DATA=[
+// Pistols & Specials (10)
+['M1911','Pistol',28,15,8,80,1,0,'#ffd60a'],['Python','Pistol',95,22,6,60,1,0,'#ff9f0a'],['Executioner','Pistol',24,20,5,50,6,0,'#ff3b30'],
+['Five-Seven','Pistol',35,11,20,140,1,0,'#00f5d4'],['KAP-40','Pistol',32,5,15,120,1,0,'#0a84ff'],['B23R','Pistol',42,8,15,120,1,0,'#34c759'],
+['CZ75','Pistol',36,9,15,120,1,0,'#ffd60a'],['Mauser C96','Pistol',45,10,10,90,1,0,'#ff9f0a'],['Remington NMA','Pistol',110,20,6,60,1,0,'#ff3b30'],
+['Ballistic Knife','Special',180,18,1,20,1,0,'#00f5d4'],
+// SMGs (12)
+['MP5','SMG',38,7,30,180,1,0,'#00f5d4'],['MSMC','SMG',44,7,30,180,1,0,'#0a84ff'],['PDW-57','SMG',36,6,50,250,1,0,'#34c759'],
+['Chicom CQB','SMG',40,5,36,180,1,0,'#ffd60a'],['Skorpion EVO','SMG',34,4,32,192,1,0,'#ff9f0a'],['AK74u','SMG',48,7,30,180,1,0,'#ff3b30'],
+['MP40','SMG',52,8,32,192,1,0,'#00f5d4'],['Thompson','SMG',46,6,20,180,1,0,'#ffd60a'],['Uzi','SMG',36,6,32,192,1,0,'#34c759'],
+['Vector K10','SMG',38,5,36,216,1,0,'#0a84ff'],['MTAR-X','SMG',45,7,32,192,1,0,'#ff9f0a'],['Peacekeeper','SMG',47,7,30,180,1,0,'#bf5af2'],
+// Shotguns (8)
+['R870 MCS','Shotgun',28,26,8,64,7,0,'#ff9f0a'],['KSG','Shotgun',185,24,14,70,1,0,'#ff3b30'],['S12','Shotgun',22,12,10,70,6,0,'#ffd60a'],
+['M1216','Shotgun',24,10,16,80,6,0,'#00f5d4'],['Olympia','Shotgun',35,22,2,48,8,0,'#ff9f0a'],['Stakeout','Shotgun',30,25,6,54,7,0,'#ff3b30'],
+['Trench Gun','Shotgun',32,24,6,60,7,0,'#ffd60a'],['HS-10','Shotgun',25,14,8,64,6,0,'#34c759'],
+// Assault Rifles (16)
+['M14','AR',75,14,8,96,1,0,'#ffd60a'],['M8A1','AR',56,6,32,224,1,0,'#0a84ff'],['AN-94','AR',64,7,30,240,1,0,'#34c759'],
+['Type 25','AR',52,6,30,210,1,0,'#00f5d4'],['SCAR-H','AR',78,8,20,180,1,0,'#ff9f0a'],['Galil','AR',66,7,35,245,1,0,'#34c759'],
+['FAL','AR',92,12,20,180,1,0,'#ffd60a'],['SMR','AR',105,14,20,160,1,0,'#ff3b30'],['M27','AR',58,7,30,240,1,0,'#0a84ff'],
+['MTAR','AR',60,7,30,210,1,0,'#00f5d4'],['STG-44','AR',62,8,30,210,1,0,'#ff9f0a'],['Commando','AR',64,7,30,240,1,0,'#34c759'],
+['AUG','AR',60,7,30,210,1,0,'#00f5d4'],['Famas','AR',58,6,30,210,1,0,'#bf5af2'],['G11','AR',65,6,48,240,1,0,'#ffd60a'],
+['Swat-556','AR',68,7,30,210,1,0,'#0a84ff'],
+// LMGs & Snipers (13)
+['HAMR','LMG',68,7,75,375,1,0,'#ff9f0a'],['LSAT','LMG',72,7,100,400,1,0,'#00f5d4'],['RPD','LMG',70,7,100,400,1,0,'#34c759'],
+['MG08/15','LMG',78,6,100,400,1,0,'#ff3b30'],['MK 48','LMG',82,8,100,400,1,0,'#ffd60a'],['QBB LSW','LMG',62,6,75,375,1,0,'#0a84ff'],
+['DSR 50','Sniper',260,28,5,45,1,0,'#ff3b30'],['Ballista','Sniper',220,24,7,56,1,0,'#0a84ff'],['SVU-AS','Sniper',145,14,12,84,1,0,'#34c759'],
+['Barrett M82A1','Sniper',250,22,10,60,1,0,'#ffd60a'],['L96A1','Sniper',230,25,5,45,1,0,'#00f5d4'],['Dragunov','Sniper',150,15,10,70,1,0,'#ff9f0a'],
+['PTRS-41','Sniper',290,24,5,50,1,0,'#ff2d55'],
+// Launchers & Wonder Weapons (16)
+['RPG','Launcher',320,30,1,20,1,95,'#ff9f0a'],['War Machine','Launcher',180,14,6,36,1,75,'#ff3b30'],['China Lake','Launcher',240,26,2,20,1,85,'#ffd60a'],
+['Ray Gun','Wonder',280,13,20,160,1,75,'#30d158'],['Ray Gun Mk II','Wonder',190,6,21,168,3,0,'#30d158'],
+['Blundergat','Wonder',95,24,1,60,8,0,'#bf5af2'],['Acid Gat','Wonder',220,16,3,90,1,85,'#34c759'],
+['Sliquifier','Wonder',260,14,10,50,1,90,'#bf5af2'],['Paralyzer','Wonder',55,3,100,999,1,55,'#00f5d4'],
+['Staff of Ice','Wonder',300,18,6,60,3,80,'#0a84ff'],['Staff of Fire','Wonder',310,18,6,60,3,85,'#ff3b30'],
+['Staff of Wind','Wonder',340,20,6,60,1,110,'#ffd60a'],['Staff of Lightning','Wonder',180,8,12,96,1,50,'#bf5af2'],
+['Wunderwaffe DG-2','Wonder',420,22,3,24,1,110,'#00f5d4'],['Thundergun','Wonder',650,28,2,24,1,140,'#ffffff'],
+['Wave Gun','Wonder',360,16,8,64,1,80,'#ff2d55']
+];
+
+const M_DATA=[
+// Pistols & Machine Pistols (12)
+['USP .45','Pistol',34,13,12,96,1,0,'#ffd60a'],['P99','Pistol',32,11,15,120,1,0,'#00f5d4'],['MP412','Pistol',95,20,6,60,1,0,'#ff9f0a'],
+['.44 Magnum','Pistol',105,21,6,60,1,0,'#ff3b30'],['Five-Seven','Pistol',36,11,20,140,1,0,'#34c759'],['Desert Eagle','Pistol',115,19,7,63,1,0,'#ffd60a'],
+['G18','MachPistol',28,4,20,160,1,0,'#0a84ff'],['FMG9','MachPistol',30,4,36,216,1,0,'#00f5d4'],['MP9','MachPistol',32,5,32,192,1,0,'#34c759'],
+['Skorpion','MachPistol',30,5,20,160,1,0,'#ff9f0a'],['X13 Auto','MachPistol',29,4,24,180,1,0,'#bf5af2'],['Basilisk','Pistol',125,22,5,50,1,0,'#ff3b30'],
+// SMGs (14)
+['MP5','SMG',40,7,30,180,1,0,'#00f5d4'],['UMP45','SMG',52,8,32,192,1,0,'#0a84ff'],['PP90M1','SMG',36,5,64,256,1,0,'#34c759'],
+['P90','SMG',38,6,50,250,1,0,'#ffd60a'],['PM-9','SMG',34,4,32,192,1,0,'#ff9f0a'],['MP7','SMG',44,6,40,240,1,0,'#00f5d4'],
+['Vector CRB','SMG',40,5,30,210,1,0,'#bf5af2'],['Honey Badger','SMG',48,6,30,210,1,0,'#34c759'],['Fennec 45','SMG',35,4,40,240,1,0,'#ff9f0a'],
+['Lachmann Sub','SMG',42,6,30,210,1,0,'#0a84ff'],['ISO 45','SMG',45,6,45,225,1,0,'#ffd60a'],['Rival-9','SMG',41,5,40,240,1,0,'#00f5d4'],
+['Striker 9','SMG',46,7,30,210,1,0,'#34c759'],['Superi 46','SMG',47,6,40,240,1,0,'#ff2d55'],
+// Shotguns (10)
+['USAS-12','Shotgun',26,11,10,70,6,0,'#ff9f0a'],['KSG 12','Shotgun',34,22,12,72,7,0,'#ff3b30'],['SPAS-12','Shotgun',32,18,8,64,7,0,'#ffd60a'],
+['AA-12','Shotgun',24,8,16,96,6,0,'#ff2d55'],['Striker','Shotgun',28,12,12,72,6,0,'#00f5d4'],['Model 1887','Shotgun',38,24,7,56,8,0,'#ff9f0a'],
+['KV Broadside','Shotgun',25,9,12,84,6,0,'#ff3b30'],['Lockwood 680','Shotgun',35,21,8,64,7,0,'#34c759'],['Haymaker','Shotgun',23,9,20,100,6,0,'#0a84ff'],
+['Riveter','Shotgun',22,8,30,120,5,0,'#bf5af2'],
+// Assault Rifles (18)
+['M4A1','AR',56,6,30,240,1,0,'#0a84ff'],['M16A4','AR',64,7,30,210,1,0,'#34c759'],['SCAR-L','AR',60,7,30,240,1,0,'#ffd60a'],
+['CM901','AR',72,8,30,210,1,0,'#ff9f0a'],['Type 95','AR',66,6,30,210,1,0,'#00f5d4'],['G36C','AR',58,6,30,240,1,0,'#34c759'],
+['ACR 6.8','AR',64,6,30,270,1,0,'#00f5d4'],['MK14','AR',105,12,20,160,1,0,'#ffd60a'],['AK-47','AR',74,8,30,210,1,0,'#ff9f0a'],
+['FAD','AR',54,5,40,240,1,0,'#bf5af2'],['Kilo 141','AR',58,6,30,240,1,0,'#0a84ff'],['Grau 5.56','AR',60,6,30,240,1,0,'#34c759'],
+['M13B','AR',52,5,30,240,1,0,'#00f5d4'],['TAQ-56','AR',65,7,30,240,1,0,'#ffd60a'],['ISO Hemlock','AR',66,7,30,210,1,0,'#ff9f0a'],
+['MCW','AR',64,6,30,270,1,0,'#00f5d4'],['Holger 556','AR',68,7,30,240,1,0,'#34c759'],['STG44 Tac','AR',70,7,30,240,1,0,'#ff2d55'],
+// LMGs & Snipers (13)
+['L86 LSW','LMG',68,7,100,400,1,0,'#34c759'],['MG36','LMG',64,6,100,400,1,0,'#00f5d4'],['PKP Pecheneg','LMG',78,7,100,400,1,0,'#ff9f0a'],
+['MK46','LMG',66,6,100,400,1,0,'#0a84ff'],['M60E4','LMG',88,8,100,400,1,0,'#ffd60a'],['RAAL MG','LMG',92,8,75,375,1,0,'#ff3b30'],
+['Pulemyot 762','LMG',84,7,100,400,1,0,'#bf5af2'],['Barrett .50cal','Sniper',260,20,10,60,1,0,'#ffd60a'],
+['L118A','Sniper',230,24,5,45,1,0,'#0a84ff'],['Dragunov','Sniper',155,14,10,70,1,0,'#34c759'],['AS50','Sniper',250,19,5,50,1,0,'#ff3b30'],
+['RSASS','Sniper',165,13,20,100,1,0,'#00f5d4'],['MSR','Sniper',245,23,7,56,1,0,'#ff2d55'],
+// Heavy & Tactical Specials (8)
+['RPG-7','Heavy',340,28,1,20,1,100,'#ff9f0a'],['SMAW','Heavy',360,28,1,20,1,105,'#ff3b30'],['XM25','Heavy',175,12,4,32,1,75,'#ffd60a'],
+['Javelin','Heavy',480,32,1,15,1,130,'#ff2d55'],['M320 GLM','Heavy',210,18,1,24,1,85,'#34c759'],
+['Riot Breacher','Special',160,16,8,64,6,0,'#0a84ff'],['Juggernaut Minigun','Heavy',45,2,250,999,1,0,'#00f5d4'],
+['EM1 Railgun','Heavy',380,18,15,90,1,60,'#bf5af2']
+];
+
+const ATTS=[
+  {id:'supp',name:'Monolithic Suppressor',desc:'+25% Dmg & Range'},
+  {id:'barr',name:'Heavy Marksman Barrel',desc:'+30% Dmg, Fast Bullet'},
+  {id:'grip',name:'Merc Foregrip',desc:'Laser Accuracy'},
+  {id:'xmag',name:'Extended 60-Rnd Mag',desc:'+60% Mag & Reserve'},
+  {id:'lasr',name:'Tac Laser Sight',desc:'Live Laser + Fire Rate'}
+];
+
+let mode='bo2',pool=[],p,enemies=[],bullets=[],drops=[],turrets=[],nades=[],parts=[];
+let wave=0,pts=500,toSpawn=0,spawnCd=0,wBreak=0,insta=0,nearSt=null,run=false,ac;
+let mods={god:0,inf:0,ohk:0,spd:0};
+const MAP=1500;
+
+function sfx(f,d,t='square',v=.04){try{if(!ac)ac=new(AudioContext||webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type=t;o.frequency.value=f;g.gain.setValueAtTime(v,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+function msg(t){const b=document.getElementById('banner');b.textContent=t;b.style.opacity=1;clearTimeout(b.t);b.t=setTimeout(()=>b.style.opacity=0,1800)}
+
+function stations(){
+  if(mode==='bo2')return[
+    {id:'box',x:750,y:400,c:'#ffd60a',l:'MYSTERY BOX',cost:950},
+    {id:'arm',x:750,y:620,c:'#00f5d4',l:'WALL ARMORY (75)',cost:1500},
+    {id:'jug',x:320,y:480,c:'#ff3b30',l:'JUGGERNOG',cost:2500},
+    {id:'spd',x:1180,y:480,c:'#34c759',l:'SPEED COLA',cost:3000},
+    {id:'dtp',x:320,y:1050,c:'#ff9f0a',l:'DOUBLE TAP',cost:2000},
+    {id:'pap',x:750,y:1180,c:'#ff2d55',l:'PACK-A-PUNCH',cost:5000}
+  ];
+  return[
+    {id:'arm',x:750,y:420,c:'#00f5d4',l:'WEAPON ARMORY (75)',cost:1500},
+    {id:'sup',x:1160,y:520,c:'#0a84ff',l:'ARMOR & AMMO',cost:1200},
+    {id:'tur',x:340,y:520,c:'#bf5af2',l:'SENTRY TURRET',cost:2000},
+    {id:'air',x:1160,y:1020,c:'#ff9f0a',l:'PREDATOR STRIKE',cost:2500},
+    {id:'jug',x:340,y:1020,c:'#34c759',l:'JUGGERNAUT SUIT',cost:3500},
+    {id:'pap',x:750,y:1180,c:'#ff2d55',l:'MK2 OVERCLOCK',cost:5000}
+  ];
+}
+
+function giveGun(idx,pap=false){
+  const g=pool[idx];
+  p.gIdx=idx;p.pap=pap;p.atts=[];
+  p.gun={name:(pap?g[0]+' [PaP]':g[0]),cls:g[1],dmg:g[2]*(pap?2.2:1),rate:Math.max(2,Math.floor(g[3]*(pap?.78:1))),
+    magMax:Math.floor(g[4]*(pap?1.5:1)),mag:Math.floor(g[4]*(pap?1.5:1)),resMax:Math.floor(g[5]*(pap?1.5:1)),res:Math.floor(g[5]*(pap?1.5:1)),
+    pel:g[6],spl:g[7]*(pap?1.3:1),col:pap?'#ff2d55':g[8],spr:g[6]>1?.24:.05,spd:15};
+  p.rld=0;upd();
+}
+
+function applyAtts(){
+  const g=pool[p.gIdx],pap=p.pap,a=p.atts;
+  let dm=g[2]*(pap?2.2:1),rt=Math.max(2,Math.floor(g[3]*(pap?.78:1))),mm=Math.floor(g[4]*(pap?1.5:1)),rm=Math.floor(g[5]*(pap?1.5:1)),sp=g[6]>1?.24:.05,vl=15;
+  if(a.includes('supp'))dm*=1.25;
+  if(a.includes('barr')){dm*=1.3;vl=19}
+  if(a.includes('grip'))sp*=.45;
+  if(a.includes('xmag')){mm=Math.floor(mm*1.6);rm=Math.floor(rm*1.6)}
+  if(a.includes('lasr'))rt=Math.max(2,Math.floor(rt*.82));
+  p.gun.dmg=Math.floor(dm);p.gun.rate=rt;p.gun.magMax=mm;p.gun.mag=mm;p.gun.resMax=rm;p.gun.res=rm;p.gun.spr=sp;p.gun.spd=vl;
+  upd();
+}
+
+function start(m){
+  mode=m;pool=m==='bo2'?B_DATA:M_DATA;
+  document.getElementById('mTag').textContent=m==='bo2'?'BO2Z':'MW3';
+  document.getElementById('strkBtn').style.display=m==='mw3'?'flex':'none';
+  p={x:750,y:750,r:15,ang:0,hp:100,mHp:100,arm:0,spd:3.5,jug:0,sc:0,dt:0,cd:0,rld:0,nades:2,streaks:0,gIdx:0,pap:0,atts:[]};
+  enemies=[];bullets=[];drops=[];turrets=[];nades=[];parts=[];wave=0;pts=500;insta=0;wBreak=0;
+  giveGun(0);nextW();run=true;closeModals();requestAnimationFrame(loop);
+}
+
+function nextW(){
+  wave++;toSpawn=5+wave*4;spawnCd=25;p.nades=Math.min(4,p.nades+1);
+  document.getElementById('wNum').textContent=wave;msg('WAVE '+wave);sfx(200,.35,'sawtooth',.07);
+}
+
+function upd(){
+  document.getElementById('pts').textContent=pts;
+  document.getElementById('hpB').style.width=(p.hp/p.mHp*100)+'%';
+  document.getElementById('arB').style.width=p.arm+'%';
+  document.getElementById('gName').textContent=p.gun.name;
+  document.getElementById('gAtt').textContent=p.atts.length?p.atts.map(x=>x.toUpperCase()).join(' + '):'Stock';
+  document.getElementById('ammo').textContent=p.rld>0?'RELOADING...':(mods.inf?'∞ / ∞':`${p.gun.mag} / ${p.gun.res}`);
+  document.getElementById('nCnt').textContent=p.nades;
+  document.getElementById('strkCnt').textContent=p.streaks;
+  let pk=[];if(p.jug)pk.push('JUG');if(p.sc)pk.push('SPEED');if(p.dt)pk.push('2X');
+  document.getElementById('perks').textContent=pk.join(' • ');
+}
+
+// Touch Joysticks
+let mJ=null,aJ=null;
+c.addEventListener('touchstart',e=>{e.preventDefault();for(const t of e.changedTouches){if(t.clientX<W*.5&&!mJ)mJ={id:t.identifier,sx:t.clientX,sy:t.clientY,cx:t.clientX,cy:t.clientY};else if(t.clientX>=W*.5&&!aJ)aJ={id:t.identifier,sx:t.clientX,sy:t.clientY,cx:t.clientX,cy:t.clientY}}},{passive:false});
+c.addEventListener('touchmove',e=>{e.preventDefault();for(const t of e.changedTouches){if(mJ&&t.identifier===mJ.id){mJ.cx=t.clientX;mJ.cy=t.clientY}if(aJ&&t.identifier===aJ.id){aJ.cx=t.clientX;aJ.cy=t.clientY}}},{passive:false});
+c.addEventListener('touchend',e=>{for(const t of e.changedTouches){if(mJ&&t.identifier===mJ.id)mJ=null;if(aJ&&t.identifier===aJ.id)aJ=null}});
+
+function reload(){if(!run||p.rld>0||p.gun.mag===p.gun.magMax||p.gun.res<=0)return;p.rld=p.sc?30:65;sfx(300,.12,'triangle');upd()}
+function throwNade(){if(!run||p.nades<=0)return;p.nades--;nades.push({x:p.x,y:p.y,vx:Math.cos(p.ang)*9,vy:Math.sin(p.ang)*9,t:50});upd()}
+function useStreak(){if(!run||p.streaks<=0)return;p.streaks--;msg('PREDATOR MISSILE INBOUND!');for(let k=0;k<3;k++)setTimeout(()=>{boom(p.x+(Math.random()-.5)*280,p.y+(Math.random()-.5)*280,150,900)},k*250);upd()}
+
+function interact(){
+  if(!nearSt)return;const s=nearSt;
+  if(s.id==='arm'){openArmory(false);return}
+  if(pts<s.cost){msg('NEED $'+s.cost);return}
+  if(s.id==='box'){pts-=s.cost;const idx=1+Math.floor(Math.random()*(pool.length-1));giveGun(idx);msg('GOT '+pool[idx][0]+'!');sfx(700,.2)}
+  else if(s.id==='jug'&&!p.jug){pts-=s.cost;p.jug=1;p.mHp=250;p.hp=250;msg('JUGGERNOG / ARMOR SUIT!');sfx(600,.2)}
+  else if(s.id==='spd'&&!p.sc){pts-=s.cost;p.sc=1;msg('SPEED COLA!');sfx(600,.2)}
+  else if(s.id==='dtp'&&!p.dt){pts-=s.cost;p.dt=1;msg('DOUBLE TAP 2.0!');sfx(600,.2)}
+  else if(s.id==='sup'){pts-=s.cost;p.arm=100;p.hp=p.mHp;p.gun.res=p.gun.resMax;msg('FULL ARMOR & AMMO!');sfx(500,.2)}
+  else if(s.id==='tur'){pts-=s.cost;turrets.push({x:p.x,y:p.y,life:1800,cd:0});msg('SENTRY DEPLOYED!');sfx(550,.2)}
+  else if(s.id==='air'){pts-=s.cost;p.streaks++;msg('PREDATOR STRIKE READY!');sfx(650,.2)}
+  else if(s.id==='pap'&&!p.pap){pts-=s.cost;papGun()}
+  upd();
+}
+
+function papGun(){p.pap=1;p.gun.name+=' [PaP]';applyAtts();msg('UPGRADED: '+p.gun.name);sfx(900,.3)}
+function maxPerks(){p.jug=1;p.sc=1;p.dt=1;p.mHp=250;p.hp=250;p.arm=100;upd();msg('ALL PERKS & ARMOR MAXED')}
+function nukeMap(){pts+=400;for(let i=enemies.length-1;i>=0;i--)hitE(i,999999);msg('KABOOM! +$400')}
+function togMod(k){mods[k]=mods[k]?0:1;const ids={god:'mGod',inf:'mInf',ohk:'mOhk',spd:'mSpd'},lbl={god:'God Mode',inf:'Infinite Ammo',ohk:'One-Hit Kill',spd:'Super Speed'};const el=document.getElementById(ids[k]);el.textContent=lbl[k]+': '+(mods[k]?'ON':'OFF');el.classList.toggle('on',!!mods[k]);upd()}
+
+// Modals
+function closeModals(){document.querySelectorAll('.modal').forEach(m=>m.style.display='none')}
+function openMod(){document.getElementById('modModal').style.display='flex'}
+function openGunsmith(){
+  const g=document.getElementById('gsList');g.innerHTML='';
+  ATTS.forEach(a=>{
+    const on=p.atts.includes(a.id);
+    const b=document.createElement('button');b.className='card'+(on?' on':'');
+    b.innerHTML=`<div>${a.name}</div><div style="color:#aaa;font-size:10px">${a.desc}</div><div style="color:#ffd60a;margin-top:3px">${on?'EQUIPPED':'$1200'}</div>`;
+    b.onclick=()=>{if(on){p.atts=p.atts.filter(x=>x!==a.id);applyAtts();openGunsmith()}else if(pts>=1200){pts-=1200;p.atts.push(a.id);applyAtts();openGunsmith()}else msg('NEED $1200')};
+    g.appendChild(b);
+  });
+  document.getElementById('gsModal').style.display='flex';
+}
+
+let freeArmory=false;
+function openArmory(free){
+  freeArmory=free;
+  document.getElementById('armTitle').textContent=free?'MOD SPAWN GUN (75)':'ARMORY ($1500 EACH)';
+  document.getElementById('wSearch').value='';
+  renderWeapons();
+  document.getElementById('armModal').style.display='flex';
+}
+function renderWeapons(){
+  const q=document.getElementById('wSearch').value.toLowerCase(),list=document.getElementById('wList');
+  list.innerHTML='';
+  pool.forEach((g,i)=>{
+    if(q&&!g[0].toLowerCase().includes(q)&&!g[1].toLowerCase().includes(q))return;
+    const b=document.createElement('button');b.className='card'+(p.gIdx===i?' on':'');
+    b.innerHTML=`<div style="color:${g[8]}">${g[0]}</div><div style="color:#aaa;font-size:10px">${g[1]} • DMG ${g[2]}</div>`;
+    b.onclick=()=>{if(freeArmory){giveGun(i);closeModals();msg('SPAWNED '+g[0])}else if(pts>=1500){pts-=1500;giveGun(i);closeModals();msg('BOUGHT '+g[0])}else msg('NEED $1500')};
+    list.appendChild(b);
+  });
+}
+
+function boom(x,y,r,d){
+  sfx(100,.25,'sawtooth',.1);
+  for(let i=0;i<18;i++){const a=Math.random()*6.28,s=2+Math.random()*5;parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:18,c:'#ff9f0a'})}
+  for(let i=enemies.length-1;i>=0;i--)if(Math.hypot(enemies[i].x-x,enemies[i].y-y)<=r+enemies[i].r)hitE(i,d);
+}
+
+function hitE(i,d){
+  const e=enemies[i];if(!e)return;
+  e.hp-=(insta>0||mods.ohk)?999999:d;pts+=10;
+  if(e.hp<=0){
+    pts+=e.boss?400:90;
+    for(let k=0;k<6;k++){const a=Math.random()*6.28,s=1+Math.random()*3;parts.push({x:e.x,y:e.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:14,c:e.c})}
+    if(Math.random()<.08)drops.push({x:e.x,y:e.y,t:['ammo','insta','nuke'][Math.floor(Math.random()*3)],l:600});
+    enemies.splice(i,1);
+  }
+  upd();
+}
+
+function spawn(){
+  const side=Math.floor(Math.random()*4);
+  let x=side===0?30:side===1?MAP-30:Math.random()*MAP,y=side===2?30:side===3?MAP-30:Math.random()*MAP;
+  const boss=wave>=3&&Math.random()<.13,fast=!boss&&wave>=2&&Math.random()<.3;
+  enemies.push({x,y,r:boss?23:14,hp:boss?380+wave*130:(65+wave*28)*(fast?.75:1),
+    spd:boss?1.4:fast?Math.min(3.4,2.2+wave*.08):Math.min(2.6,1.5+wave*.07),
+    dmg:boss?35:18,boss,c:boss?'#0a84ff':fast?'#ff9f0a':(mode==='bo2'?'#34c759':'#ff3b30'),cd:0});
+}
+
+function loop(){
+  if(!run)return;
+  const spd=mods.spd?6.5:p.spd;
+  if(mJ){const dx=mJ.cx-mJ.sx,dy=mJ.cy-mJ.sy,d=Math.hypot(dx,dy);if(d>6){p.x=Math.max(20,Math.min(MAP-20,p.x+dx/d*spd));p.y=Math.max(20,Math.min(MAP-20,p.y+dy/d*spd));if(!aJ)p.ang=Math.atan2(dy,dx)}}
+  if(p.rld>0){p.rld--;if(p.rld===0){const t=Math.min(p.gun.magMax-p.gun.mag,p.gun.res);p.gun.mag+=t;p.gun.res-=t;upd()}}
+  if(p.cd>0)p.cd--;
+  if(aJ){
+    const dx=aJ.cx-aJ.sx,dy=aJ.cy-aJ.sy;
+    if(Math.hypot(dx,dy)>8){
+      p.ang=Math.atan2(dy,dx);
+      if(p.cd===0&&p.rld===0){
+        if(p.gun.mag>0||mods.inf){
+          if(!mods.inf)p.gun.mag--;
+          p.cd=p.dt?Math.max(2,Math.floor(p.gun.rate*.72)):p.gun.rate;
+          sfx(p.gun.spl>0?850:260,.05,'sawtooth',.03);
+          for(let k=0;k<p.gun.pel;k++){
+            const a=p.ang+(Math.random()-.5)*p.gun.spr;
+            bullets.push({x:p.x+Math.cos(a)*18,y:p.y+Math.sin(a)*18,vx:Math.cos(a)*p.gun.spd,vy:Math.sin(a)*p.gun.spd,d:p.gun.dmg,c:p.gun.col,s:p.gun.spl,l:45});
+          }
+          upd();if(p.gun.mag===0&&!mods.inf)reload();
+        }else reload();
+      }
+    }
+  }
+  if(insta>0)insta--;
+  if(toSpawn>0){spawnCd--;if(spawnCd<=0){spawn();toSpawn--;spawnCd=Math.max(16,52-wave*3)}}
+  else if(!enemies.length){if(!wBreak){wBreak=150;msg('WAVE CLEARED!')}wBreak--;if(!wBreak)nextW()}
+
+  for(let i=turrets.length-1;i>=0;i--){const t=turrets[i];if(--t.life<=0){turrets.splice(i,1);continue}if(t.cd>0){t.cd--;continue}let tg=null,bd=320;for(const e of enemies){const d=Math.hypot(e.x-t.x,e.y-t.y);if(d<bd){bd=d;tg=e}}if(tg){const a=Math.atan2(tg.y-t.y,tg.x-t.x);bullets.push({x:t.x,y:t.y,vx:Math.cos(a)*16,vy:Math.sin(a)*16,d:35,c:'#bf5af2',s:0,l:30});t.cd=9}}
+  for(let i=nades.length-1;i>=0;i--){const n=nades[i];n.x+=n.vx;n.y+=n.vy;n.vx*=.92;n.vy*=.92;if(--n.t<=0){boom(n.x,n.y,130,450);nades.splice(i,1)}}
+  for(let i=bullets.length-1;i>=0;i--){const b=bullets[i];b.x+=b.vx;b.y+=b.vy;if(--b.l<=0){bullets.splice(i,1);continue}for(let j=enemies.length-1;j>=0;j--){const e=enemies[j];if(Math.hypot(b.x-e.x,b.y-e.y)<e.r+5){if(b.s>0)boom(b.x,b.y,b.s,b.d);else hitE(j,b.d);bullets.splice(i,1);break}}}
+  for(const e of enemies){
+    const a=Math.atan2(p.y-e.y,p.x-e.x);e.x+=Math.cos(a)*e.spd;e.y+=Math.sin(a)*e.spd;if(e.cd>0)e.cd--;
+    if(Math.hypot(p.x-e.x,p.y-e.y)<p.r+e.r&&e.cd===0){e.cd=45;if(!mods.god){sfx(130,.12,'sawtooth');if(p.arm>0)p.arm=Math.max(0,p.arm-e.dmg);else p.hp-=e.dmg;upd();if(p.hp<=0){run=false;document.getElementById('menuModal').style.display='flex';msg('GAME OVER - WAVE '+wave);return}}}
+  }
+  for(let i=drops.length-1;i>=0;i--){const d=drops[i];if(--d.l<=0){drops.splice(i,1);continue}if(Math.hypot(p.x-d.x,p.y-d.y)<p.r+18){sfx(800,.2);if(d.t==='ammo'){p.gun.mag=p.gun.magMax;p.gun.res=p.gun.resMax;msg('MAX AMMO!')}if(d.t==='insta'){insta=600;msg('INSTA-KILL!')}if(d.t==='nuke')nukeMap();upd();drops.splice(i,1)}}
+
+  nearSt=null;const bb=document.getElementById('buyBtn');
+  for(const s of stations())if(Math.hypot(p.x-s.x,p.y-s.y)<55){nearSt=s;bb.style.display='block';bb.textContent=`${s.l} ($${s.cost})`;break}
+  if(!nearSt)bb.style.display='none';
+
+  // Render
+  const cx=p.x-W/2,cy=p.y-H/2;
+  ctx.fillStyle='#101318';ctx.fillRect(0,0,W,H);ctx.save();ctx.translate(-cx,-cy);
+  ctx.strokeStyle='rgba(255,255,255,.05)';ctx.lineWidth=1;
+  for(let x=0;x<=MAP;x+=75){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,MAP);ctx.stroke()}
+  for(let y=0;y<=MAP;y+=75){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(MAP,y);ctx.stroke()}
+  ctx.strokeStyle=mode==='bo2'?'#ff3b30':'#0a84ff';ctx.lineWidth=5;ctx.strokeRect(0,0,MAP,MAP);
+
+  for(const s of stations()){ctx.fillStyle=s.c;ctx.globalAlpha=.2;ctx.beginPath();ctx.arc(s.x,s.y,40,0,6.28);ctx.fill();ctx.globalAlpha=1;ctx.strokeStyle=s.c;ctx.lineWidth=2;ctx.strokeRect(s.x-18,s.y-18,36,36);ctx.fillStyle='#fff';ctx.font='bold 10px sans-serif';ctx.textAlign='center';ctx.fillText(s.l,s.x,s.y-24);ctx.fillStyle='#ffd60a';ctx.fillText('$'+s.cost,s.x,s.y+30)}
+  for(const d of drops){ctx.fillStyle=d.t==='ammo'?'#34c759':d.t==='insta'?'#ff3b30':'#ffd60a';ctx.beginPath();ctx.arc(d.x,d.y,11,0,6.28);ctx.fill();ctx.fillStyle='#000';ctx.font='bold 9px sans-serif';ctx.textAlign='center';ctx.fillText(d.t.toUpperCase(),d.x,d.y+3)}
+  for(const t of turrets){ctx.fillStyle='#bf5af2';ctx.beginPath();ctx.arc(t.x,t.y,13,0,6.28);ctx.fill()}
+  for(const n of nades){ctx.fillStyle='#ff9f0a';ctx.beginPath();ctx.arc(n.x,n.y,5,0,6.28);ctx.fill()}
+  for(const b of bullets){ctx.fillStyle=b.c;ctx.beginPath();ctx.arc(b.x,b.y,b.s>0?5:3,0,6.28);ctx.fill()}
+  for(const e of enemies){ctx.fillStyle=e.c;ctx.beginPath();ctx.arc(e.x,e.y,e.r,0,6.28);ctx.fill();if(e.boss){ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.stroke()}}
+
+  // Tactical Laser Sight if equipped
+  if(p.atts.includes('lasr')){ctx.strokeStyle='rgba(48,209,88,.45)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x+Math.cos(p.ang)*280,p.y+Math.sin(p.ang)*280);ctx.stroke()}
+  ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.ang);ctx.fillStyle='#00f5d4';ctx.beginPath();ctx.arc(0,0,p.r,0,6.28);ctx.fill();ctx.fillStyle='#fff';ctx.fillRect(8,-3,15,6);ctx.restore();
+  for(let i=parts.length-1;i>=0;i--){const q=parts[i];q.x+=q.vx;q.y+=q.vy;ctx.fillStyle=q.c;ctx.fillRect(q.x,q.y,4,4);if(--q.l<=0)parts.splice(i,1)}
+  ctx.restore();
+
+  if(mJ){ctx.strokeStyle='rgba(255,255,255,.25)';ctx.beginPath();ctx.arc(mJ.sx,mJ.sy,36,0,6.28);ctx.stroke();ctx.beginPath();ctx.arc(mJ.cx,mJ.cy,16,0,6.28);ctx.stroke()}
+  if(aJ){ctx.strokeStyle='rgba(255,59,48,.35)';ctx.beginPath();ctx.arc(aJ.sx,aJ.sy,36,0,6.28);ctx.stroke();ctx.beginPath();ctx.arc(aJ.cx,aJ.cy,16,0,6.28);ctx.stroke()}
+  requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
